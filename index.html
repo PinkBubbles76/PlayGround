@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>GPT-6 3D</title>
+  <style>
+    :root { --ink:#edf8ff; --cyan:#65e5ff; --pink:#ff72bd; --gold:#ffc66d; }
+    * { box-sizing:border-box; }
+    html,body { width:100%; height:100%; margin:0; overflow:hidden; background:#050711; color:var(--ink); font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif; }
+    canvas { position:fixed; inset:0; width:100%; height:100%; touch-action:none; }
+    #hud { position:fixed; inset:0; pointer-events:none; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+    .top { display:flex; align-items:flex-start; justify-content:space-between; padding:18px 22px; }
+    .brand { display:flex; align-items:center; gap:10px; text-transform:uppercase; letter-spacing:.16em; font-weight:900; font-size:14px; text-shadow:0 2px 15px #000; }
+    .mark { width:36px; height:36px; border:2px solid var(--cyan); border-radius:50%; display:grid; place-items:center; box-shadow:0 0 18px #65e5ff55,inset 0 0 12px #65e5ff25; }
+    .mark:after { content:""; width:16px; height:16px; border:2px solid var(--pink); border-radius:50%; box-shadow:0 0 10px #ff72bd88; }
+    .stats { display:flex; gap:8px; }
+    .stat { min-width:92px; padding:9px 12px 8px; border:1px solid #ffffff1c; background:#080d1bbb; backdrop-filter:blur(10px); border-radius:10px; box-shadow:0 8px 25px #0005; }
+    .stat span { display:block; color:#8da0b6; font-size:9px; letter-spacing:.18em; text-transform:uppercase; }
+    .stat b { display:block; margin-top:3px; font-size:17px; font-variant-numeric:tabular-nums; }
+    #levelbar { position:absolute; left:50%; bottom:23px; transform:translateX(-50%); width:min(420px,42vw); height:6px; border-radius:10px; background:#ffffff18; overflow:hidden; }
+    #levelbar i { display:block; width:0%; height:100%; background:linear-gradient(90deg,var(--cyan),var(--pink)); box-shadow:0 0 12px var(--cyan); transition:width .25s; }
+    #leveltag { position:absolute; left:50%; bottom:37px; transform:translateX(-50%); font-size:10px; letter-spacing:.22em; color:#9fb3c7; text-transform:uppercase; }
+    #message { position:absolute; left:50%; top:26%; transform:translate(-50%,-50%); text-align:center; opacity:0; transition:opacity .25s, transform .25s; text-shadow:0 4px 25px #000; }
+    #message.show { opacity:1; transform:translate(-50%,calc(-50% - 12px)); }
+    #message h1 { margin:0; font-size:clamp(42px,7vw,82px); line-height:.9; letter-spacing:-.055em; font-style:italic; }
+    #message p { margin:12px 0 0; color:#b9c8d7; font-size:12px; letter-spacing:.28em; text-transform:uppercase; }
+    #start { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); pointer-events:auto; border:1px solid #70eaff80; border-radius:14px; padding:16px 24px; min-width:220px; background:linear-gradient(135deg,#111936cc,#08111ecc); color:white; backdrop-filter:blur(12px); text-align:left; cursor:pointer; box-shadow:0 18px 50px #0008,0 0 35px #55dcff18; }
+    #start .small { display:block; color:var(--cyan); font-size:9px; letter-spacing:.22em; text-transform:uppercase; margin-bottom:5px; }
+    #start .big { display:flex; justify-content:space-between; align-items:center; font-size:18px; font-weight:800; }
+    #start .arrow { width:28px; height:28px; border-radius:50%; background:var(--cyan); color:#07101e; display:grid; place-items:center; }
+    #start.hidden { display:none; }
+    #controls { position:absolute; left:22px; bottom:21px; display:flex; gap:7px; }
+    .key { height:28px; min-width:28px; display:grid; place-items:center; border:1px solid #ffffff22; border-radius:6px; background:#080d1baa; font-size:10px; color:#aebfd0; }
+    #pause { position:absolute; right:22px; bottom:21px; pointer-events:auto; width:38px; height:38px; border-radius:50%; border:1px solid #ffffff22; background:#080d1baa; color:#bcd0df; cursor:pointer; }
+    #touch { display:none; position:absolute; left:18px; right:18px; bottom:20px; justify-content:space-between; pointer-events:auto; }
+    .touchbtn { width:70px; height:70px; border-radius:50%; border:1px solid #ffffff38; background:#09101d80; color:#d8effa; font-size:22px; backdrop-filter:blur(6px); user-select:none; }
+    @media (max-width:700px),(pointer:coarse) { #controls { display:none } #touch { display:flex } #levelbar { bottom:105px; width:58vw } #leveltag { bottom:119px } .top { padding:12px } .brand { font-size:11px } .stat { min-width:68px; padding:7px 8px } .stat b { font-size:14px } #pause { bottom:105px; right:12px } }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud">
+    <div class="top">
+      <div class="brand"><div class="mark"></div> GPT-6 <span style="color:#8294a7">// 3D</span></div>
+      <div class="stats"><div class="stat"><span>Score</span><b id="score">000000</b></div><div class="stat"><span>Core</span><b id="core">100%</b></div></div>
+    </div>
+    <div id="leveltag">Fusion alignment</div><div id="levelbar"><i id="progress"></i></div>
+    <div id="message"><h1 id="msgtitle">NEXUS SHIFT</h1><p id="msgsub">Sector 01</p></div>
+    <button id="start"><span class="small">Neural link ready</span><span class="big">Enter the Rift <span class="arrow">→</span></span></button>
+    <div id="controls"><div class="key">A</div><div class="key">D</div><div class="key">← →</div></div>
+    <button id="pause">Ⅱ</button>
+    <div id="touch"><button class="touchbtn" id="left">←</button><button class="touchbtn" id="right">→</button></div>
+  </div>
+<script>
+(() => {
+const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
+let W=0,H=0,DPR=1; function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)} addEventListener('resize',resize);resize();
+const scoreEl=document.getElementById('score'),coreEl=document.getElementById('core'),progress=document.getElementById('progress'),message=document.getElementById('message'),start=document.getElementById('start');
+let running=false,paused=false,score=0,core=100,level=1,x=0,targetX=0,speed=0.45,time=0,shake=0,flash=0;
+const keys={}; addEventListener('keydown',e=>{const key=e.key.toLowerCase();keys[key]=true;if(e.key===' '&&!running)begin();if(key==='p')togglePause()}); addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let obstacles=[],gems=[],particles=[];
+function begin(){running=true;paused=false;score=0;core=100;level=1;x=0;targetX=0;obstacles=[];gems=[];particles=[];start.classList.add('hidden');showMessage('NEXUS SHIFT','Sector 01');}
+function togglePause(){if(!running)return;paused=!paused;document.getElementById('pause').textContent=paused?'▶':'Ⅱ'}
+function showMessage(a,b){message.querySelector('h1').textContent=a;message.querySelector('p').textContent=b;message.classList.add('show');setTimeout(()=>message.classList.remove('show'),1400)}
+start.onclick=begin;document.getElementById('pause').onclick=togglePause;
+function hold(id,v){const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();keys[v]=true});for(const ev of ['pointerup','pointercancel','pointerleave'])el.addEventListener(ev,()=>keys[v]=false)}hold('left','a');hold('right','d');
+function rand(a,b){return a+Math.random()*(b-a)}
+function spawn(){const lanes=[-1,0,1];const lane=lanes[Math.floor(Math.random()*3)]; const z=1.18; if(Math.random()<.72)obstacles.push({lane,z,r:rand(.32,.48),spin:rand(0,6),type:Math.random()<.5?'bar':'orb'}); if(Math.random()<.55)gems.push({lane,z:z-.08,r:.16,spin:rand(0,6),got:false});}
+let last=0,spawnTimer=0;
+function update(dt){if(!running||paused)return;time+=dt*speed; speed=Math.min(.85,.45+score/18000); if(keys.a||keys.arrowleft)targetX-=dt*2.8;if(keys.d||keys.arrowright)targetX+=dt*2.8;targetX=Math.max(-1.25,Math.min(1.25,targetX));x+=(targetX-x)*Math.min(1,dt*9);
+ spawnTimer-=dt;if(spawnTimer<=0){spawn();spawnTimer=rand(.72,1.12)/speed}
+ const move=(.62*dt*speed);for(const o of obstacles)o.z-=move;for(const g of gems)g.z-=move;
+ obstacles=obstacles.filter(o=>{if(o.z<-.12)return false; if(o.z<.12&&o.z>.02&&Math.abs(o.lane-x)<.55){core-=o.type==='bar'?18:13;shake=12;flash=.7;o.z=-1;if(core<=0){core=0;endGame()}return false} return o.z>-.15});
+ gems=gems.filter(g=>{if(g.z<-.12)return false;if(!g.got&&g.z<.12&&g.z>.02&&Math.abs(g.lane-x)<.5){g.got=true;score+=250;burst(g.lane,.1,'cyan');return false}return g.z>-.15});
+ score+=dt*18*level;if(Math.floor(score/2200)+1>level){level++;showMessage('VELOCITY '+level,'Rift stabilized');speed=Math.min(.9,speed+.08)}progress.style.width=((score%2200)/22)+'%';scoreEl.textContent=Math.floor(score).toString().padStart(6,'0');coreEl.textContent=Math.max(0,Math.round(core))+'%';shake*=.88;flash*=.9;
+ particles.forEach(p=>{p.z-=move*.8;p.life-=dt;p.vx*=.96;p.vy*=.96;p.x+=p.vx*dt;p.y+=p.vy*dt});particles=particles.filter(p=>p.life>0);
+}
+function endGame(){running=false;document.querySelector('#start .small').textContent='Core depleted';document.querySelector('#start .big').firstChild.textContent='Re-enter the Rift ';start.classList.remove('hidden');showMessage('SIGNAL LOST','Final score '+Math.floor(score));}
+function burst(lane,z,c){for(let i=0;i<16;i++)particles.push({x:lane,y:0,z,vx:rand(-.9,.9),vy:rand(.5,1.5),life:rand(.3,.8),type:c})}
+function project(lane,z,y=0){const near=.08,far=1.55;const t=1-Math.max(0,Math.min(1,(z-near)/(far-near)));const depth=near+(1-t)*.15;const horizon=H*.38;const scale=H*(1/(z+.42))*0.13;return{x:W/2+lane*scale*1.7,y:horizon+(H*.58-horizon)*(1-t)+y*scale,scale}}
+function drawGrid(){const horizon=H*.38;let grad=ctx.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#070919');grad.addColorStop(.5,'#090c1c');grad.addColorStop(1,'#04050a');ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+ // stars
+ ctx.fillStyle='#a9ddff';for(let i=0;i<75;i++){let sx=(i*197.31)%W,sy=(i*i*19.7)%horizon;ctx.globalAlpha=.2+(i%5)*.08;ctx.fillRect(sx,sy,1,1)}ctx.globalAlpha=1;
+ // vanishing horizon
+ ctx.save();ctx.translate(W/2,horizon);ctx.strokeStyle='#75dfff22';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(0,0,Math.max(W*.15,100),12,0,0,Math.PI*2);ctx.stroke();ctx.restore();
+ // perspective road
+ ctx.beginPath();for(let i=0;i<7;i++){const z=i/6;const p=project(-2.2,z);ctx.moveTo(p.x,p.y);const q=project(2.2,z);ctx.lineTo(q.x,q.y)}ctx.strokeStyle='#69d8ff18';ctx.stroke();
+ ctx.beginPath();ctx.moveTo(W/2-H*.62,horizon);ctx.lineTo(W/2-H*.45,H);ctx.moveTo(W/2+H*.62,horizon);ctx.lineTo(W/2+H*.45,H);ctx.strokeStyle='#ff67ba25';ctx.stroke();
+ for(let i=0;i<22;i++){let z=((i/22+time*.22)%1)*1.47+.08;let p=project(0,z);ctx.globalAlpha=1-Math.max(0,z-.08)/1.5;ctx.strokeStyle=i%3?'#65dfff28':'#ff72bd20';ctx.lineWidth=Math.max(1,p.scale*.018);ctx.beginPath();ctx.moveTo(W/2-p.scale*.78,p.y);ctx.lineTo(W/2+p.scale*.78,p.y);ctx.stroke()}ctx.globalAlpha=1;
+}
+function glowCircle(x,y,r,color){ctx.save();ctx.shadowBlur=r*.8;ctx.shadowColor=color;ctx.strokeStyle=color;ctx.fillStyle=color+'33';ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore()}
+function drawObjects(){const all=[];for(const o of obstacles)all.push({z:o.z,draw:()=>{const p=project(o.lane,o.z);ctx.save();ctx.translate(p.x,p.y);ctx.rotate(time*2+o.spin);if(o.type==='bar'){ctx.shadowBlur=18;ctx.shadowColor='#ff4d91';ctx.fillStyle='#ff4d9130';ctx.strokeStyle='#ff76b1';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(-p.scale*.55,-p.scale*.16,p.scale*1.1,p.scale*.32,6);ctx.fill();ctx.stroke()}else{ctx.strokeStyle='#ff72bd';ctx.fillStyle='#ff72bd22';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,p.scale*.28,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.beginPath();ctx.arc(0,0,p.scale*.13,0,Math.PI*2);ctx.stroke()}ctx.restore()}});for(const g of gems)all.push({z:g.z,draw:()=>{const p=project(g.lane,g.z);ctx.save();ctx.translate(p.x,p.y);ctx.rotate(time*4+g.spin);ctx.shadowBlur=14;ctx.shadowColor='#65e5ff';ctx.strokeStyle='#78eaff';ctx.fillStyle='#78eaff32';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-p.scale*.28);ctx.lineTo(p.scale*.22,0);ctx.lineTo(0,p.scale*.28);ctx.lineTo(-p.scale*.22,0);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()}});
+ all.push({z:.05,draw:()=>{const p=project(x,.05,-.02);ctx.save();ctx.translate(p.x,p.y);ctx.rotate(Math.max(-.25,Math.min(.25,(targetX-x)*-.35)));ctx.shadowBlur=25;ctx.shadowColor='#65dfff';ctx.strokeStyle='#86e8ff';ctx.fillStyle='#101a31e8';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-p.scale*.42);ctx.lineTo(p.scale*.34,p.scale*.28);ctx.lineTo(p.scale*.12,p.scale*.18);ctx.lineTo(0,p.scale*.34);ctx.lineTo(-p.scale*.12,p.scale*.18);ctx.lineTo(-p.scale*.34,p.scale*.28);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='#ff72bd';ctx.fillRect(-p.scale*.035,-p.scale*.15,p.scale*.07,p.scale*.25);ctx.restore()}});
+ all.sort((a,b)=>b.z-a.z);all.forEach(o=>o.draw());
+ particles.forEach(p=>{const q=project(p.x,p.z,p.y);ctx.globalAlpha=Math.max(0,p.life*2);glowCircle(q.x,q.y,Math.max(1,q.scale*.04),'#65e5ff')});ctx.globalAlpha=1;
+}
+function frame(now){const dt=Math.min(.033,(now-last)/1000||0);last=now;update(dt);ctx.save();if(shake){ctx.translate(rand(-shake,shake),rand(-shake,shake));shake*=.9}drawGrid();drawObjects();if(flash>0){ctx.fillStyle=`rgba(255,70,150,${flash*.12})`;ctx.fillRect(0,0,W,H)}ctx.restore();requestAnimationFrame(frame)}requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
